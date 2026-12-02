@@ -2,6 +2,8 @@
 name = "mxpad"
 version = "0.5.0"
 edition = "2024"
+license = "MIT"
+repository = "https://github.com/00xnova/mxpad"
 description = "An Omarchy-themed terminal editor for the Logitech MX Creative Keypad"
 
 [dependencies]

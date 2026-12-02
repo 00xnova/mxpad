@@ -69,3 +69,7 @@ For the first physical test, select the Desktop page with a page button, then pr
 To remove the installation, run `systemctl --user disable --now mxpad.service`, then `sudo pacman -R mxpad`. The user profile stays in your configuration directory.
 
 The HID implementation follows the report layouts in [LogiLinux](https://github.com/logilinux/logilinux) and [node-logitech-mx-creative-console](https://github.com/Julusian/node-logitech-mx-creative-console). License notices are in `notices/`.
+
+## License
+
+The original mxpad code is available under the [MIT License](LICENSE). The bundled OpenMono Nerd fonts, icon sets, and third-party components carry their own [license notices](notices/).
