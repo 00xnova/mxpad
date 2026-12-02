@@ -1,3 +1,5 @@
+mod icons;
+
 use crate::{
     config::{self, Config, Key, Result},
     service,
@@ -24,38 +26,32 @@ use std::{
 };
 use unicode_width::UnicodeWidthStr;
 
-struct Edit {
-    fields: [String; 3],
-    field: usize,
+struct TextInput {
+    value: String,
     cursor: usize,
 }
-impl Edit {
-    fn new(key: &Key) -> Self {
+impl TextInput {
+    fn new(value: String) -> Self {
         Self {
-            fields: [key.label.clone(), key.command.clone(), key.icon.clone()],
-            field: 0,
-            cursor: key.label.len(),
+            cursor: value.len(),
+            value,
         }
     }
-    fn select(&mut self, delta: usize) {
-        self.field = (self.field + delta) % 3;
-        self.cursor = self.fields[self.field].len();
-    }
-    fn insert(&mut self, input: &str) {
+    fn insert(&mut self, input: &str) -> bool {
         let clean: String = input.chars().filter(|c| !c.is_control()).collect();
-        self.fields[self.field].insert_str(self.cursor, &clean);
+        self.value.insert_str(self.cursor, &clean);
         self.cursor += clean.len();
+        !clean.is_empty()
     }
-    fn keypress(&mut self, key: KeyEvent) {
-        let s = &mut self.fields[self.field];
+    fn keypress(&mut self, key: KeyEvent) -> bool {
+        let s = &mut self.value;
+        let before = s.len();
         let prev = s[..self.cursor]
             .char_indices()
             .next_back()
             .map_or(0, |(i, _)| i);
         let next = self.cursor + s[self.cursor..].chars().next().map_or(0, char::len_utf8);
         match key.code {
-            K::Tab | K::Down => self.select(1),
-            K::BackTab | K::Up => self.select(2),
             K::Left => self.cursor = prev,
             K::Right => self.cursor = next,
             K::Home => self.cursor = 0,
@@ -72,9 +68,54 @@ impl Edit {
                 self.cursor = 0;
             }
             K::Char(c) if !key.modifiers.intersects(M::CONTROL | M::ALT) => {
-                self.insert(&c.to_string())
+                self.insert(&c.to_string());
             }
             _ => {}
+        }
+        self.value.len() != before
+    }
+    fn draw(&self, f: &mut Frame, rect: Rect, style: Style, focused: bool) {
+        let mut start = 0;
+        if focused && rect.width > 0 {
+            let prefix = &self.value[..self.cursor];
+            start = self.cursor;
+            for (i, _) in prefix.char_indices().rev() {
+                if prefix[i..].width() >= usize::from(rect.width) {
+                    break;
+                }
+                start = i;
+            }
+            f.set_cursor_position((rect.x + prefix[start..].width() as u16, rect.y));
+        }
+        f.render_widget(Paragraph::new(&self.value[start..]).style(style), rect);
+    }
+}
+struct Edit {
+    fields: [TextInput; 3],
+    field: usize,
+    picker: Option<icons::Picker>,
+}
+impl Edit {
+    fn new(key: &Key) -> Self {
+        Self {
+            fields: [key.label.clone(), key.command.clone(), key.icon.clone()].map(TextInput::new),
+            field: 0,
+            picker: None,
+        }
+    }
+    fn select(&mut self, delta: usize) {
+        self.field = (self.field + delta) % self.fields.len();
+        self.fields[self.field].cursor = self.fields[self.field].value.len();
+    }
+    fn browse_icons(&mut self) {
+        self.field = 2;
+        self.picker = Some(icons::Picker::new(&self.fields[2].value));
+    }
+    fn paste(&mut self, text: &str) {
+        if let Some(p) = &mut self.picker {
+            p.paste(text);
+        } else {
+            self.fields[self.field].insert(text);
         }
     }
 }
@@ -124,9 +165,9 @@ impl Editor {
     fn save(&mut self) -> Result<()> {
         let e = self.edit.as_ref().unwrap();
         let key = Key {
-            label: e.fields[0].trim().into(),
-            command: e.fields[1].trim().into(),
-            icon: e.fields[2].trim().into(),
+            label: e.fields[0].value.trim().into(),
+            command: e.fields[1].value.trim().into(),
+            icon: e.fields[2].value.trim().into(),
         };
         if let Some(path) = key.image_path(&self.path) {
             image::open(&path).map_err(|e| format!("Icon {}: {e}", path.display()))?;
@@ -153,6 +194,19 @@ impl Editor {
         self.message.clear();
         self.error = false;
         if let Some(e) = self.edit.as_mut() {
+            if let Some(p) = &mut e.picker {
+                match key.code {
+                    K::Esc => e.picker = None,
+                    K::Enter => {
+                        if let Some(icon) = p.selected() {
+                            e.fields[2] = TextInput::new(icon.glyph.to_string());
+                            e.picker = None;
+                        }
+                    }
+                    _ => p.keypress(key),
+                }
+                return false;
+            }
             match key.code {
                 K::Esc => {
                     self.edit = None;
@@ -170,7 +224,12 @@ impl Editor {
                         self.message = err.to_string();
                     }
                 }
-                _ => e.keypress(key),
+                K::F(2) => e.browse_icons(),
+                K::Tab | K::Down => e.select(1),
+                K::BackTab | K::Up => e.select(2),
+                _ => {
+                    e.fields[e.field].keypress(key);
+                }
             }
         } else {
             match key.code {
@@ -185,8 +244,12 @@ impl Editor {
                     self.page = (self.page + self.config.pages.len() - 1) % self.config.pages.len()
                 }
                 K::Char(']') | K::PageDown => self.page = (self.page + 1) % self.config.pages.len(),
-                K::Enter | K::Char('e') => {
-                    self.edit = Some(Edit::new(&self.config.pages[self.page].keys[self.key]))
+                K::Enter | K::Char('e') | K::Char('i') => {
+                    let mut edit = Edit::new(&self.config.pages[self.page].keys[self.key]);
+                    if key.code == K::Char('i') {
+                        edit.browse_icons();
+                    }
+                    self.edit = Some(edit);
                 }
                 _ => {}
             }
@@ -203,7 +266,7 @@ fn area(rect: Rect, margin: u16) -> Rect {
         vertical: 0,
     })
 }
-fn draw(f: &mut Frame, app: &Editor) {
+fn draw(f: &mut Frame, app: &mut Editor) {
     let t = &app.theme;
     let base = Style::default().fg(color(t.text)).bg(color(t.bg));
     let muted = base.fg(color(t.dim));
@@ -215,6 +278,10 @@ fn draw(f: &mut Frame, app: &Editor) {
             Paragraph::new("MX Creative Keypad\nResize to at least 42 × 16.").style(base),
             bounds,
         );
+        return;
+    }
+    if let Some(picker) = app.edit.as_mut().and_then(|e| e.picker.as_mut()) {
+        picker.draw(f, bounds, t);
         return;
     }
     let outer = area(bounds, 2);
@@ -352,9 +419,9 @@ fn draw(f: &mut Frame, app: &Editor) {
         feedback,
     );
     let help = if outer.width >= 65 {
-        "↑↓←→ / 1–9 Select    Enter Edit    [ ] Page    q Quit"
+        "↑↓←→ / 1–9 Select    Enter Edit    i Icons    [ ] Page    q Quit"
     } else {
-        "Arrows Select  Enter Edit  [ ] Page  q Quit"
+        "1–9 Key  Enter Edit  i Icons  [] Page"
     };
     f.render_widget(Paragraph::new(help).style(accent), footer);
     if let Some(e) = &app.edit {
@@ -377,36 +444,25 @@ fn draw(f: &mut Frame, app: &Editor) {
             ));
         let inside = area(block.inner(popup), 1);
         f.render_widget(block, popup);
-        for (i, caption) in ["Label", "Shell command", "Icon · text or PNG/JPEG path"]
-            .iter()
-            .enumerate()
+        for (i, caption) in [
+            "Label",
+            "Shell command",
+            "Icon · F2 search · text or image path",
+        ]
+        .iter()
+        .enumerate()
         {
             let pos = Rect::new(inside.x, inside.y + 3 * i as u16, inside.width, 1);
             f.render_widget(
                 Paragraph::new(*caption).style(if e.field == i { accent } else { muted }),
                 pos,
             );
-            let value = &e.fields[i];
             let field = Rect {
                 y: pos.y + 1,
                 ..pos
             };
             let style = base.bg(color(if i == e.field { t.select } else { t.panel }));
-            // Clip on character boundaries; size and cursor positions are in terminal cells.
-            let mut start = 0;
-            if i == e.field {
-                let prefix = &value[..e.cursor];
-                let mut cursor_col = prefix.width();
-                for (offset, ch) in prefix.char_indices() {
-                    if cursor_col < field.width as usize {
-                        break;
-                    }
-                    start = offset + ch.len_utf8();
-                    cursor_col = prefix[start..].width();
-                }
-                f.set_cursor_position((field.x + cursor_col as u16, field.y));
-            }
-            f.render_widget(Paragraph::new(&value[start..]).style(style), field);
+            e.fields[i].draw(f, field, style, i == e.field);
         }
         let help = "Tab Field   Ctrl+U Clear   Enter Save   Esc Cancel";
         f.render_widget(
@@ -430,13 +486,13 @@ pub fn run() -> Result<()> {
         execute!(io::stdout(), EnableBracketedPaste)?;
         let mut refreshed = Instant::now();
         loop {
-            terminal.draw(|f| draw(f, &app))?;
+            terminal.draw(|f| draw(f, &mut app))?;
             if event::poll(Duration::from_millis(400))? {
                 match event::read()? {
                     Event::Key(k) if app.input(k) => break,
                     Event::Paste(s) => {
                         if let Some(e) = app.edit.as_mut() {
-                            e.insert(&s)
+                            e.paste(&s)
                         }
                     }
                     _ => {}

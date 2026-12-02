@@ -22,6 +22,7 @@ Open **MX Creative Keypad** from the Omarchy launcher for a dedicated Foot windo
 | --- | --- |
 | Arrows, hjkl or 1–9 | Select a key in the displayed page |
 | Enter | Edit the selected key |
+| i on a selected key, or F2 while editing | Open the Nerd Fonts search bar |
 | Tab / Shift+Tab | Move between label, shell command and icon |
 | Ctrl+U | Clear the current field |
 | Enter or Ctrl+S | Save and apply the binding |
@@ -29,6 +30,8 @@ Open **MX Creative Keypad** from the Omarchy launcher for a dedicated Foot windo
 | [ / ] | Browse pages in the editor |
 | q | Close the editor |
 | Physical left / right buttons | Change the page on the keypad |
+
+In the icon picker, type a name such as `folder open`, paste a glyph, or enter a code point such as `U+EA99`. An empty search lists all 10,995 names, including aliases. Use ↑/↓ or Page Up/Page Down to browse the previews. Press **Enter** to copy the highlighted glyph into the icon field, then **Enter** again to save the key. **Esc** returns to the editor with your previous icon. You can also type text or an image path directly in the editor’s icon field. The search works offline using the catalog for the bundled font. [Nerd Fonts v3.5.1 glyph catalog](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/glyphnames.json)
 
 The starter Desktop page includes terminal, browser, files, region capture, workspace 2, night light and audio controls. The Workspaces page selects slots 1–9 on the focused monitor. The service starts on Desktop. Browsing pages in the editor leaves the physical page under the keypad's own navigation buttons.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-package=target/arch/mxpad-0.2.0-1-x86_64.pkg.tar.zst
+package=target/arch/mxpad-0.3.0-1-x86_64.pkg.tar.zst
 if [[ ! -f $package ]]; then ./package.sh; fi
 sudo pacman -U -- "$package"
 sudo udevadm control --reload-rules
