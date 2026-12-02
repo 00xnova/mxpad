@@ -16,7 +16,7 @@ Installation adds the **MX Creative Keypad** launcher, a graphical-session user 
 
 ## Edit the keypad
 
-Open **MX Creative Keypad** from the Omarchy launcher or run `mxpad` in a terminal. For a workspace-only preview, run `cargo run --locked`.
+Open **MX Creative Keypad** from the Omarchy launcher for a dedicated Foot window using OpenMono Nerd. Running `mxpad` inside an existing terminal uses that terminal’s font. For a workspace-only preview, run `cargo run --locked`.
 
 | Control | Action |
 | --- | --- |
@@ -36,7 +36,9 @@ Commands run through `/bin/sh -c` in your graphical user session. A blank comman
 
 ## Omarchy theme
 
-The TUI and LCD faces pick up the active background, foreground, accent, selection and muted colors. Both refresh after an Omarchy theme change. Current Omarchy releases store the merged palette in `~/.local/state/omarchy/current/theme/colors.toml`. The editor also checks the older config location. LCD lettering uses the system monospace font through fontconfig.
+The TUI and LCD faces pick up the active background, foreground, accent, selection and muted colors. Both refresh after an Omarchy theme change. Current Omarchy releases store the merged palette in `~/.local/state/omarchy/current/theme/colors.toml`. The editor also checks the older config location. The LCD labels and starter icons use the bundled OpenMono Nerd Regular. The launcher uses the same family with its bold weight. [OpenMono Nerd v1.001](https://github.com/anomalyco/openmono/releases/tag/v1.001)
+
+The service sleeps until the keypad, a watched settings file, or a child action needs attention. It watches for USB hotplug while disconnected and reloads changed key artwork, including PNG/JPEG file replacements.
 
 ## Check the hardware
 

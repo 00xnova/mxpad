@@ -30,13 +30,15 @@ fn rgb(value: &str) -> Option<Rgb> {
     Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
 }
 impl Theme {
-    pub fn load() -> Self {
-        let roots = [
+    pub fn roots() -> [PathBuf; 3] {
+        [
             xdg("XDG_STATE_HOME", ".local/state").join("omarchy/current"),
             home().join(".local/state/omarchy/current"),
             xdg("XDG_CONFIG_HOME", ".config").join("omarchy/current"),
-        ];
-        roots
+        ]
+    }
+    pub fn load() -> Self {
+        Self::roots()
             .iter()
             .find_map(|p| Self::at(p))
             .unwrap_or_else(|| Self::from_values("Fallback".into(), &BTreeMap::new()))

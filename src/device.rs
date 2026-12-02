@@ -1,6 +1,8 @@
 // MX Creative Keypad report formats documented by LogiLinux and
 // node-logitech-mx-creative-console. See notices/ for the upstream licenses.
 use crate::config::Result;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use std::os::fd::{AsFd, BorrowedFd};
 use std::{
     collections::VecDeque,
     fs::{self, File, OpenOptions},
@@ -106,11 +108,16 @@ pub struct Device<T = File> {
     pub events: VecDeque<Press>,
 }
 impl Device {
-    pub fn connect() -> Result<Self> {
-        Self::initialize(open(&discover()?)?)
+    pub fn connect(path: &Path) -> Result<Self> {
+        Self::initialize(open(path)?)
     }
 }
-impl<T: Read + Write> Device<T> {
+impl<T: AsFd> AsFd for Device<T> {
+    fn as_fd(&self) -> BorrowedFd<'_> {
+        self.file.as_fd()
+    }
+}
+impl<T: Read + Write + AsFd> Device<T> {
     pub(crate) fn initialize(file: T) -> Result<Self> {
         let mut device = Self {
             file,
@@ -169,7 +176,13 @@ impl<T: Read + Write> Device<T> {
             }
             self.buttons.update(report, &mut self.events);
             if n == 0 {
-                thread::sleep(Duration::from_millis(2));
+                let timeout =
+                    Timespec::try_from(deadline.saturating_duration_since(Instant::now()))?;
+                let mut input = [PollFd::new(&self.file, PollFlags::IN)];
+                match poll(&mut input, Some(&timeout)) {
+                    Ok(_) | Err(rustix::io::Errno::INTR) => {}
+                    Err(e) => return Err(e.into()),
+                }
             }
         }
         Err("keypad did not acknowledge a HID report".into())

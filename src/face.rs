@@ -3,21 +3,18 @@ use crate::{
     device::TILE,
     theme::{Rgb, Theme},
 };
-use ab_glyph::{Font, FontArc, PxScale, ScaleFont, point};
+use ab_glyph::{Font, FontRef, PxScale, ScaleFont, point};
 use image::{RgbImage, codecs::jpeg::JpegEncoder, imageops::overlay};
-use std::{fs, path::Path, process::Command};
+use std::path::Path;
 
-pub fn font() -> Result<FontArc> {
-    let out = Command::new("fc-match")
-        .args(["-f", "%{file}", "monospace"])
-        .output()?;
-    let path = std::str::from_utf8(&out.stdout)?.trim();
-    if !out.status.success() || path.is_empty() {
-        return Err("fontconfig could not find a monospace font".into());
-    }
-    Ok(FontArc::try_from_vec(fs::read(path)?)?)
+// Borrow the font from read-only binary pages. Linux can reclaim unused glyph
+// data, and no font discovery process or heap copy is needed on connection.
+pub fn font() -> Result<FontRef<'static>> {
+    Ok(FontRef::try_from_slice(include_bytes!(
+        "../fonts/OpenMonoNerd-Regular.ttf"
+    ))?)
 }
-fn text(img: &mut RgbImage, font: &FontArc, value: &str, mid_y: f32, max_size: f32, color: Rgb) {
+fn text(img: &mut RgbImage, font: &FontRef, value: &str, mid_y: f32, max_size: f32, color: Rgb) {
     if value.is_empty() {
         return;
     }
@@ -55,7 +52,7 @@ pub fn render(
     key: &Key,
     index: usize,
     theme: &Theme,
-    font: &FontArc,
+    font: &FontRef,
     config: &Path,
 ) -> Result<Vec<u8>> {
     let size = u32::from(TILE);
@@ -86,4 +83,30 @@ pub fn render(
     let mut jpeg = Vec::new();
     JpegEncoder::new_with_quality(&mut jpeg, 85).encode_image(&img)?;
     Ok(jpeg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_default_icon_and_label_has_a_glyph_in_openmono_nerd() {
+        let font = font().unwrap();
+        for page in crate::config::Config::default().pages {
+            for key in page.keys {
+                for ch in key
+                    .label
+                    .chars()
+                    .chain(key.icon.chars())
+                    .filter(|c| !c.is_whitespace())
+                {
+                    assert_ne!(font.glyph_id(ch).0, 0, "Missing {ch:?} for {}", key.label);
+                    assert!(
+                        font.outline(font.glyph_id(ch)).is_some(),
+                        "No outline for {ch:?}"
+                    );
+                }
+            }
+        }
+    }
 }

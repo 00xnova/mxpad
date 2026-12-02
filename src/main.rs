@@ -4,6 +4,7 @@ mod face;
 mod service;
 mod theme;
 mod ui;
+mod watch;
 
 use config::Result;
 fn run() -> Result<()> {

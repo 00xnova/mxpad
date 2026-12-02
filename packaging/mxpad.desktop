@@ -2,7 +2,7 @@
 Type=Application
 Name=MX Creative Keypad
 Comment=Edit keypad buttons, icons and commands
-Exec=omarchy launch tui mxpad
+Exec=foot --app-id=org.omarchy.mxpad "--font=OpenMono Nerd:size=9" -e mxpad
 Icon=input-keyboard
 Terminal=false
 Categories=Settings;HardwareSettings;

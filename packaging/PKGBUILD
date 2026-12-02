@@ -1,10 +1,10 @@
 # Local binary package, staged by package.sh from the locked Rust release build.
 pkgname=mxpad
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Omarchy-themed terminal editor and service for the Logitech MX Creative Keypad"
 arch=('x86_64')
-depends=('glibc' 'gcc-libs' 'fontconfig' 'systemd' 'omarchy')
+depends=('glibc' 'gcc-libs' 'foot' 'systemd' 'omarchy')
 options=('!strip' '!debug')
 package() {
   install -Dm755 "$startdir/mxpad" "$pkgdir/usr/bin/mxpad"
@@ -12,5 +12,7 @@ package() {
   install -Dm644 "$startdir/70-mxpad.rules" "$pkgdir/usr/lib/udev/rules.d/70-mxpad.rules"
   install -Dm644 "$startdir/mxpad.desktop" "$pkgdir/usr/share/applications/mxpad.desktop"
   install -Dm644 "$startdir/README.md" "$pkgdir/usr/share/doc/mxpad/README.md"
-  install -Dm644 -t "$pkgdir/usr/share/licenses/mxpad" "$startdir/notices/"*
+  install -Dm644 -t "$pkgdir/usr/share/fonts/mxpad" "$startdir/fonts/"*.ttf
+  install -d "$pkgdir/usr/share/licenses/mxpad"
+  cp -r "$startdir/notices/." "$pkgdir/usr/share/licenses/mxpad/"
 }

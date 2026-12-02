@@ -1,6 +1,6 @@
 [package]
 name = "mxpad"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "An Omarchy-themed terminal editor for the Logitech MX Creative Keypad"
 
@@ -14,6 +14,7 @@ ab_glyph = "0.2"
 libc = "0.2"
 unicode-width = "=0.2.0"
 tempfile = "3"
+rustix = { version = "1", features = ["event", "fs", "process"] }
 
 [profile.release]
 strip = true

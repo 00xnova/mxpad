@@ -71,22 +71,50 @@ impl Key {
 }
 impl Default for Config {
     fn default() -> Self {
+        // Material Design numbered keycaps in OpenMono Nerd.
+        const WORKSPACE_ICONS: [&str; 9] = [
+            "\u{f03a6}",
+            "\u{f03a9}",
+            "\u{f03ac}",
+            "\u{f03ae}",
+            "\u{f03b0}",
+            "\u{f03b5}",
+            "\u{f03b8}",
+            "\u{f03bb}",
+            "\u{f03be}",
+        ];
         let desktop = Page {
             name: "Desktop".into(),
             keys: [
-                Key::new("Terminal", ">_", "omarchy launch terminal"),
-                Key::new("Browser", "◎", "omarchy launch browser"),
-                Key::new("Files", "▤", "omarchy launch nautilus cwd"),
-                Key::new("Screenshot", "⊞", "omarchy capture screenshot region"),
+                Key::new("Terminal", "\u{ea85}", "omarchy launch terminal"),
+                Key::new("Browser", "\u{eb01}", "omarchy launch browser"),
+                Key::new("Files", "\u{eaf7}", "omarchy launch nautilus cwd"),
+                Key::new(
+                    "Screenshot",
+                    "\u{f0100}",
+                    "omarchy capture screenshot region",
+                ),
                 Key::new(
                     "Workspace 2",
-                    "02",
+                    WORKSPACE_ICONS[1],
                     "hyprctl dispatch 'o.workspaces.focus(2)'",
                 ),
-                Key::new("Night light", "◐", "omarchy toggle nightlight"),
-                Key::new("Volume down", "−", "omarchy audio output volume lower"),
-                Key::new("Mute", "×", "omarchy audio output volume mute-toggle"),
-                Key::new("Volume up", "+", "omarchy audio output volume raise"),
+                Key::new("Night light", "\u{f0594}", "omarchy toggle nightlight"),
+                Key::new(
+                    "Volume down",
+                    "\u{f075e}",
+                    "omarchy audio output volume lower",
+                ),
+                Key::new(
+                    "Mute",
+                    "\u{f075f}",
+                    "omarchy audio output volume mute-toggle",
+                ),
+                Key::new(
+                    "Volume up",
+                    "\u{f075d}",
+                    "omarchy audio output volume raise",
+                ),
             ],
         };
         let workspaces = Page {
@@ -95,7 +123,7 @@ impl Default for Config {
                 let n = i + 1;
                 Key::new(
                     &format!("Workspace {n}"),
-                    &format!("{n:02}"),
+                    WORKSPACE_ICONS[i],
                     &format!("hyprctl dispatch 'o.workspaces.focus({n})'"),
                 )
             }),

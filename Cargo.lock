@@ -399,13 +399,14 @@ dependencies = [
 
 [[package]]
 name = "mxpad"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ab_glyph",
  "crossterm",
  "image",
  "libc",
  "ratatui",
+ "rustix 1.1.6",
  "serde",
  "tempfile",
  "toml",
