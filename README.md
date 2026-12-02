@@ -2,6 +2,8 @@
 
 `mxpad` is a Rust / Ratatui editor for the USB Logitech MX Creative Keypad (046d:c354). A systemd user service reads the keypad, draws its nine LCD faces and runs the command assigned to each press. The editor can be closed while the service is running.
 
+![The mxpad TUI on Omarchy using the Ethereal theme, with the nine Desktop keys and the selected Terminal binding.](assets/mxpad-tui.png)
+
 ## Install
 
 From this project directory on Omarchy, run:
