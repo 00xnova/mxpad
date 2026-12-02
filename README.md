@@ -23,7 +23,11 @@ Open **MX Creative Keypad** from the Omarchy launcher for a dedicated Foot windo
 | Arrows, hjkl or 1–9 | Select a key in the displayed page |
 | Enter | Edit the selected key |
 | i on a selected key, or F2 while editing | Open the Nerd Fonts search bar |
-| p on a selected key, or F3 in the editor or icon search | Open the image file browser |
+| p on a selected key, or F3 in the editor or icon search | Choose a recent image or browse files |
+| a on a selected key, or F5 while editing | Search Omarchy actions and installed apps |
+| F4 while previewing a selected file | Switch between Keep copy and Link original |
+| c / s, then select a destination and press Enter | Copy / swap a key on this or another page |
+| u or Ctrl+Z on the grid | Undo a saved edit, copy, or swap |
 | Tab / Shift+Tab | Move between label, shell command and icon |
 | Ctrl+U | Clear the current field |
 | Enter or Ctrl+S | Save and apply the binding |
@@ -34,7 +38,11 @@ Open **MX Creative Keypad** from the Omarchy launcher for a dedicated Foot windo
 
 In the icon picker, type a name such as `folder open`, paste a glyph, or enter a code point such as `U+EA99`. An empty search lists all 10,995 names, including aliases. Use ↑/↓ or Page Up/Page Down to browse the previews. Press **Enter** to copy the highlighted glyph into the icon field, then **Enter** again to save the key. **Esc** returns to the editor with your previous icon. You can also type text or an image path directly in the editor’s icon field. The search works offline using the catalog for the bundled font. [Nerd Fonts v3.5.1 glyph catalog](https://github.com/ryanoasis/nerd-fonts/blob/v3.5.1/glyphnames.json)
 
-To use a picture, press **p** on a key or **F3** while editing it. Choose a PNG or JPEG in the desktop file browser and confirm your selection. The editor shows a thumbnail. Press **Enter** to save it to the key or **Esc** to discard the edit. Cancelling the file dialog preserves the draft. The keypad uses the original file, so keep it at the selected path.
+Press **a** and type an action such as `mute`, `workspace 3`, or the name of an installed desktop app. **Enter** fills the label, command, and suggested icon in the draft. Edit any of the three fields and press **Enter** to save.
+
+Press **p** to choose a PNG or JPEG. After you select a file, **Keep copy** saves the original image bytes under `artwork/` beside your profile, so you can move or delete the source. For artwork you edit in another app, press **F4** to select **Link original** before saving. Existing image bindings and manually entered paths keep their link behavior. Each picker shows up to 12 recently saved icons or images, newest first. **Browse files…** opens the desktop chooser from the recent images list.
+
+To rearrange keys, select the source and press **c** to copy or **s** to swap. Choose the destination with the grid controls, using **[** or **]** to change pages if needed. **Enter** applies the change and **Esc** cancels. From the grid, **u** or **Ctrl+Z** undoes up to 32 changes from this editor session. A swap and its undo each update both keys together.
 
 The starter Desktop page includes terminal, browser, files, region capture, workspace 2, night light and audio controls. The Workspaces page selects slots 1–9 on the focused monitor. The service starts on Desktop. Browsing pages in the editor leaves the physical page under the keypad's own navigation buttons.
 

@@ -27,7 +27,20 @@ static ICONS: LazyLock<Vec<Icon>> = LazyLock::new(|| {
         .collect()
 });
 
+fn named_icon(value: &str) -> Option<&'static Icon> {
+    let mut chars = value.chars();
+    let ch = chars.next()?;
+    if chars.next().is_some() {
+        return None;
+    }
+    ICONS.iter().find(|icon| icon.glyph == ch)
+}
+pub(super) fn is_named(value: &str) -> bool {
+    named_icon(value).is_some()
+}
+
 pub(super) struct Picker {
+    recent: Vec<&'static Icon>,
     query: TextInput,
     results: Vec<&'static Icon>,
     index: usize,
@@ -36,20 +49,31 @@ pub(super) struct Picker {
 }
 
 impl Picker {
-    pub(super) fn new(current_icon: &str) -> Self {
-        let index = ICONS
+    pub(super) fn new(current_icon: &str, history: &[String]) -> Self {
+        let recent = history
             .iter()
-            .position(|i| {
-                current_icon.starts_with(i.glyph) && current_icon.len() == i.glyph.len_utf8()
-            })
-            .unwrap_or(0);
-        Self {
+            .filter_map(|value| named_icon(value))
+            .collect();
+        let mut picker = Self {
             query: TextInput::new(String::new()),
-            results: ICONS.iter().collect(),
-            index,
-            offset: index,
+            results: Vec::new(),
+            recent,
+            index: 0,
+            offset: 0,
             rows: 1,
+        };
+        picker.filter();
+        if picker.recent.is_empty()
+            && let Some(current) = named_icon(current_icon)
+        {
+            picker.index = picker
+                .results
+                .iter()
+                .position(|i| i.name == current.name)
+                .unwrap_or(0);
+            picker.offset = picker.index;
         }
+        picker
     }
 
     pub(super) fn selected(&self) -> Option<&'static Icon> {
@@ -95,6 +119,11 @@ impl Picker {
                     2
                 }
             });
+        }
+        if query.is_empty() && !self.recent.is_empty() {
+            self.results
+                .retain(|icon| !self.recent.iter().any(|r| r.name == icon.name));
+            self.results.splice(..0, self.recent.iter().copied());
         }
         self.index = 0;
         self.offset = 0;
@@ -156,7 +185,17 @@ impl Picker {
             );
         }
         f.render_widget(
-            Paragraph::new(format!("{} / {} names", self.results.len(), ICONS.len())).style(muted),
+            Paragraph::new(format!(
+                "{} / {} names{}",
+                self.results.len(),
+                ICONS.len(),
+                if self.query.value.is_empty() && !self.recent.is_empty() {
+                    " · Recent first"
+                } else {
+                    ""
+                }
+            ))
+            .style(muted),
             count,
         );
 
@@ -240,7 +279,7 @@ mod tests {
             "ea85",
             "\u{ea85}",
         ] {
-            let mut picker = Picker::new("");
+            let mut picker = Picker::new("", &[]);
             picker.paste(query);
             assert!(
                 picker.results.iter().any(|i| i.name == "cod-terminal"),
@@ -250,7 +289,7 @@ mod tests {
                 assert_eq!(picker.selected().unwrap().glyph, '\u{ea85}');
             }
         }
-        let mut picker = Picker::new("");
+        let mut picker = Picker::new("", &[]);
         picker.paste("folder open");
         assert!(picker.selected().unwrap().name.ends_with("-folder_open"));
         picker.keypress(KeyEvent::new(KeyCode::Char('u'), KeyModifiers::CONTROL));

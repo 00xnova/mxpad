@@ -44,6 +44,26 @@ pub struct Page {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
     pub pages: Vec<Page>,
+    #[serde(default, skip_serializing_if = "RecentArtwork::is_empty")]
+    pub recent: RecentArtwork,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RecentArtwork {
+    pub icons: Vec<String>,
+    pub images: Vec<String>,
+}
+
+impl RecentArtwork {
+    fn is_empty(&self) -> bool {
+        self.icons.is_empty() && self.images.is_empty()
+    }
+    pub fn remember(items: &mut Vec<String>, value: &str) {
+        items.retain(|item| item != value);
+        items.insert(0, value.to_owned());
+        items.truncate(12);
+    }
 }
 
 impl Key {
@@ -134,6 +154,7 @@ impl Default for Config {
         };
         Self {
             pages: vec![desktop, workspaces],
+            recent: RecentArtwork::default(),
         }
     }
 }
@@ -151,13 +172,41 @@ pub fn load(path: &Path) -> Result<Config> {
     }
 }
 
-// Serialize read/modify/write across editors. Each save merges just the selected key.
-pub fn save_key(
+#[derive(Clone, Debug)]
+pub struct Change {
+    pub page: usize,
+    pub index: usize,
+    pub page_name: String,
+    pub before: Key,
+    pub after: Key,
+}
+
+impl Change {
+    pub fn new(config: &Config, page: usize, index: usize, after: Key) -> Self {
+        let source = &config.pages[page];
+        Self {
+            page,
+            index,
+            page_name: source.name.clone(),
+            before: source.keys[index].clone(),
+            after,
+        }
+    }
+    pub fn reverse(&self) -> Self {
+        Self {
+            before: self.after.clone(),
+            after: self.before.clone(),
+            ..self.clone()
+        }
+    }
+}
+
+// Re-read under the lock so other editors can safely edit unrelated keys.
+// Validate every affected key before preparing images or applying a swap.
+pub fn save_changes(
     path: &Path,
-    page: usize,
-    index: usize,
-    original: &Page,
-    key: Key,
+    changes: &mut [Change],
+    prepare: impl FnOnce(&mut [Change], &mut RecentArtwork) -> Result<()>,
 ) -> Result<Config> {
     let dir = path.parent().ok_or("Missing configuration directory")?;
     fs::create_dir_all(dir)?;
@@ -170,14 +219,19 @@ pub fn save_key(
         .open(path.with_extension("lock"))?;
     lock.lock()?;
     let mut config = load(path)?;
-    let dest = config
-        .pages
-        .get_mut(page)
-        .ok_or("Page removed on disk. Reopen the editor.")?;
-    if original.name != dest.name || original.keys[index] != dest.keys[index] {
-        return Err("Key changed on disk. Cancel and reopen it.".into());
+    for change in changes.iter() {
+        let page = config
+            .pages
+            .get(change.page)
+            .ok_or("Page removed on disk.")?;
+        if page.name != change.page_name || page.keys.get(change.index) != Some(&change.before) {
+            return Err("Key changed on disk. Cancel and reopen it.".into());
+        }
     }
-    dest.keys[index] = key;
+    prepare(changes, &mut config.recent)?;
+    for change in changes {
+        config.pages[change.page].keys[change.index] = change.after.clone();
+    }
     atomic_write(path, toml::to_string_pretty(&config)?.as_bytes())?;
     Ok(config)
 }
@@ -200,11 +254,18 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("profile.toml");
         let original = load(&path).unwrap();
-        let page = &original.pages[0];
+
         let key = Key::new("Local", "!", "true");
-        save_key(&path, 0, 0, page, key.clone()).unwrap();
-        save_key(&path, 0, 1, page, key.clone()).unwrap();
-        assert!(save_key(&path, 0, 0, page, Key::default()).is_err());
+        let save = |index, key| {
+            save_changes(
+                &path,
+                &mut [Change::new(&original, 0, index, key)],
+                |_, _| Ok(()),
+            )
+        };
+        save(0, key.clone()).unwrap();
+        save(1, key.clone()).unwrap();
+        assert!(save(0, Key::default()).is_err());
         let actual = load(&path).unwrap();
         assert_eq!(&actual.pages[0].keys[..2], &[key.clone(), key]);
         assert_eq!(actual.pages[1], original.pages[1]);

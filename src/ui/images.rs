@@ -103,3 +103,35 @@ pub(super) fn choose(current: Option<&Path>) -> Result<Option<Preview>> {
         .map(Some)
         .map_err(|e| format!("Could not read the selected image · {e}").into())
 }
+
+// Publish a complete, validated file before the profile begins referencing it.
+// The content-derived directory lets keys share an import without collisions
+// between different files with the same name.
+pub(super) fn import(source: &Path, profile: &Path) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    use std::{fs, io::Write};
+    let bytes = fs::read(source)?;
+    let format = image::ImageFormat::from_path(source)?;
+    image::load_from_memory_with_format(&bytes, format)?;
+    let name = source
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("Invalid image filename")?;
+    let relative = Path::new("artwork")
+        .join(format!("{:x}", Sha256::digest(&bytes)))
+        .join(name);
+    let dest = profile
+        .parent()
+        .ok_or("Missing profile directory")?
+        .join(&relative);
+    if !dest.is_file() || fs::read(&dest)? != bytes {
+        let dir = dest.parent().unwrap();
+        fs::create_dir_all(dir)?;
+        let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
+        tmp.write_all(&bytes)?;
+        tmp.as_file().sync_all()?;
+        tmp.persist(&dest)?;
+        fs::File::open(dir)?.sync_all()?;
+    }
+    Ok(relative.to_str().unwrap().to_owned())
+}
