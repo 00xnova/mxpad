@@ -1,4 +1,5 @@
 mod icons;
+mod images;
 
 use crate::{
     config::{self, Config, Key, Result},
@@ -94,6 +95,7 @@ struct Edit {
     fields: [TextInput; 3],
     field: usize,
     picker: Option<icons::Picker>,
+    preview: Option<images::Preview>,
 }
 impl Edit {
     fn new(key: &Key) -> Self {
@@ -101,6 +103,7 @@ impl Edit {
             fields: [key.label.clone(), key.command.clone(), key.icon.clone()].map(TextInput::new),
             field: 0,
             picker: None,
+            preview: None,
         }
     }
     fn select(&mut self, delta: usize) {
@@ -187,12 +190,43 @@ impl Editor {
         );
         Ok(())
     }
+    fn browse_image(&mut self) {
+        let binding = &self.config.pages[self.page].keys[self.key];
+        let field = self
+            .edit
+            .as_ref()
+            .map_or(&binding.icon, |e| &e.fields[2].value);
+        let current = config::image_path(field, &self.path);
+        match images::choose(current.as_deref()) {
+            Ok(Some(preview)) => {
+                let edit = self.edit.get_or_insert_with(|| Edit::new(binding));
+                edit.field = 2;
+                edit.fields[2] = TextInput::new(preview.path.clone());
+                edit.preview = Some(preview);
+                edit.picker = None;
+            }
+            Ok(None) => {}
+            Err(err) => {
+                if let Some(edit) = &mut self.edit {
+                    edit.picker = None;
+                }
+                self.message = err.to_string();
+                self.error = true;
+            }
+        }
+    }
     fn input(&mut self, key: KeyEvent) -> bool {
         if key.kind == KeyEventKind::Release {
             return false;
         }
         self.message.clear();
         self.error = false;
+        if (self.edit.is_none() && key.code == K::Char('p'))
+            || (self.edit.is_some() && key.code == K::F(3))
+        {
+            self.browse_image();
+            return false;
+        }
         if let Some(e) = self.edit.as_mut() {
             if let Some(p) = &mut e.picker {
                 match key.code {
@@ -248,6 +282,9 @@ impl Editor {
                     let mut edit = Edit::new(&self.config.pages[self.page].keys[self.key]);
                     if key.code == K::Char('i') {
                         edit.browse_icons();
+                    } else if let Some(path) = config::image_path(&edit.fields[2].value, &self.path)
+                    {
+                        edit.preview = images::Preview::load(&path, &edit.fields[2].value).ok();
                     }
                     self.edit = Some(edit);
                 }
@@ -419,14 +456,19 @@ fn draw(f: &mut Frame, app: &mut Editor) {
         feedback,
     );
     let help = if outer.width >= 65 {
-        "↑↓←→ / 1–9 Select    Enter Edit    i Icons    [ ] Page    q Quit"
+        "1–9 Select   Enter Edit   i Icons   p Image   [ ] Page   q Quit"
     } else {
-        "1–9 Key  Enter Edit  i Icons  [] Page"
+        "1–9 Key  Enter Edit  i Icons  p Image"
     };
     f.render_widget(Paragraph::new(help).style(accent), footer);
     if let Some(e) = &app.edit {
         let w = outer.width.min(76);
-        let h = 14;
+        let preview = e.preview.as_ref().filter(|p| p.path == e.fields[2].value);
+        let h = if preview.is_some() {
+            outer.height.min(23)
+        } else {
+            14
+        };
         let popup = Rect::new(
             outer.x + (outer.width - w) / 2,
             outer.y + (outer.height - h) / 2,
@@ -447,7 +489,7 @@ fn draw(f: &mut Frame, app: &mut Editor) {
         for (i, caption) in [
             "Label",
             "Shell command",
-            "Icon · F2 search · text or image path",
+            "Icon · F2 search · F3 choose image",
         ]
         .iter()
         .enumerate()
@@ -464,12 +506,16 @@ fn draw(f: &mut Frame, app: &mut Editor) {
             let style = base.bg(color(if i == e.field { t.select } else { t.panel }));
             e.fields[i].draw(f, field, style, i == e.field);
         }
+        if let Some(preview) = preview {
+            let image_area = Rect::new(inside.x, inside.y + 8, inside.width, inside.height - 11);
+            preview.draw(f, image_area, t.bg);
+        }
         let help = "Tab Field   Ctrl+U Clear   Enter Save   Esc Cancel";
         f.render_widget(
             Paragraph::new(help)
                 .style(accent)
                 .wrap(Wrap { trim: false }),
-            Rect::new(inside.x, inside.y + 9, inside.width, 2),
+            Rect::new(inside.x, inside.bottom() - 3, inside.width, 2),
         );
         if app.error {
             f.render_widget(

@@ -206,10 +206,10 @@ impl Picker {
                 code,
             );
         }
-        let keys = if inside.width >= 55 {
-            "↑↓ Select   PgUp/PgDn Scroll   Enter Use   Esc Back"
+        let keys = if inside.width >= 65 {
+            "↑↓ Select   PgUp/PgDn Scroll   Enter Use   F3 Image   Esc Back"
         } else {
-            "↑↓ Select   Enter Use   Esc Back"
+            "↑↓ Move  Enter Use  F3 Image  Esc Back"
         };
         f.render_widget(Paragraph::new(keys).style(accent), help);
     }

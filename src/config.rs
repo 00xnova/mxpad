@@ -55,19 +55,23 @@ impl Key {
         }
     }
     pub fn image_path(&self, config: &Path) -> Option<PathBuf> {
-        let value = self.icon.trim();
-        let path = Path::new(value);
-        if let Some(rest) = value.strip_prefix("~/") {
-            return Some(home().join(rest));
-        }
-        let extension = path
-            .extension()
-            .and_then(|s| s.to_str())
-            .unwrap_or("")
-            .to_ascii_lowercase();
-        (value.contains('/') || matches!(extension.as_str(), "jpg" | "jpeg" | "png"))
-            .then(|| config.parent().unwrap_or(Path::new(".")).join(path))
+        image_path(&self.icon, config)
     }
+}
+
+pub fn image_path(value: &str, config: &Path) -> Option<PathBuf> {
+    let value = value.trim();
+    let path = Path::new(value);
+    if let Some(rest) = value.strip_prefix("~/") {
+        return Some(home().join(rest));
+    }
+    let extension = path
+        .extension()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    (value.contains('/') || matches!(extension.as_str(), "jpg" | "jpeg" | "png"))
+        .then(|| config.parent().unwrap_or(Path::new(".")).join(path))
 }
 impl Default for Config {
     fn default() -> Self {
