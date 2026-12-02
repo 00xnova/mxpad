@@ -1,0 +1,11 @@
+[Unit]
+Description=Logitech MX Creative Keypad for Omarchy
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/mxpad daemon
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=graphical-session.target
